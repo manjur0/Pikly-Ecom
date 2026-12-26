@@ -107,7 +107,8 @@ export async function updateSessionAndGuard(request: NextRequest) {
     }
   }
 
-  if (isAuthRoute && !isBlocked) {
+  const hasAuthError = request.nextUrl.searchParams.has("error");
+  if (isAuthRoute && !isBlocked && !hasAuthError) {
     const fallback = role === "staff" || role === "admin" ? "/admin" : "/account";
     const nextPath = getSafeRedirectPath(
       request.nextUrl.searchParams.get("next"),

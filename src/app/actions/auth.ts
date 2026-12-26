@@ -1,8 +1,9 @@
 "use server";
 
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getSafeRedirectPath } from "@/lib/auth/redirects";
-import { getSiteUrl } from "@/lib/supabase/env";
+import { getSiteUrl, getSupabasePublicEnvOrNull } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 import {
   forgotPasswordSchema,
@@ -14,6 +15,46 @@ import {
   type RegisterInput,
   type ResetPasswordInput,
 } from "@/lib/validations/auth";
+
+async function getActionOrigin(): Promise<string> {
+  try {
+    const headerStore = await headers();
+    const origin = headerStore.get("origin");
+    if (origin) {
+      return new URL(origin).toString().replace(/\/$/, "");
+    }
+    const host = headerStore.get("x-forwarded-host") ?? headerStore.get("host");
+    if (host) {
+      const proto = headerStore.get("x-forwarded-proto") ?? (host.startsWith("localhost") || host.startsWith("127.0.0.1") ? "http" : "https");
+      return `${proto}://${host}`;
+    }
+  } catch {
+    // Fall back to configured site URL outside request headers context.
+  }
+  return getSiteUrl();
+}
+
+async function isOAuthProviderEnabled(provider: "google"): Promise<boolean | null> {
+  const env = getSupabasePublicEnvOrNull();
+  if (!env) return false;
+
+  try {
+    const res = await fetch(`${env.url}/auth/v1/settings`, {
+      headers: { apikey: env.publishableKey },
+      cache: "no-store",
+      signal: AbortSignal.timeout(3000),
+    });
+    if (!res.ok) return null;
+    const settings = (await res.json()) as { external?: Record<string, boolean> };
+    if (settings.external && provider in settings.external) {
+      return Boolean(settings.external[provider]);
+    }
+  } catch {
+    // Let Supabase handle the redirect if settings cannot be inspected.
+  }
+
+  return null;
+}
 
 export interface AuthActionResult {
   error?: string;
@@ -73,7 +114,7 @@ export async function signUpAction(
 
   const supabase = await createClient();
   const nextPath = getSafeRedirectPath(parsed.data.next, "/account");
-  const emailRedirectTo = `${getSiteUrl()}/auth/callback?next=${encodeURIComponent(
+  const emailRedirectTo = `${await getActionOrigin()}/auth/callback?next=${encodeURIComponent(
     nextPath
   )}`;
 
@@ -105,9 +146,17 @@ export async function signUpAction(
 export async function signInWithGoogleAction(
   next?: string
 ): Promise<AuthActionResult> {
+  const providerEnabled = await isOAuthProviderEnabled("google");
+  if (providerEnabled === false) {
+    return {
+      error:
+        "Google sign-in is not enabled in Supabase yet. Enable Google under Authentication → Sign In / Providers in Supabase Dashboard, or sign in with Email & Password below.",
+    };
+  }
+
   const supabase = await createClient();
   const safeNext = getSafeRedirectPath(next, "/account");
-  const redirectTo = `${getSiteUrl()}/auth/callback?next=${encodeURIComponent(
+  const redirectTo = `${await getActionOrigin()}/auth/callback?next=${encodeURIComponent(
     safeNext
   )}`;
 
@@ -138,7 +187,7 @@ export async function forgotPasswordAction(
   }
 
   const supabase = await createClient();
-  const redirectTo = `${getSiteUrl()}/auth/callback?next=/reset-password`;
+  const redirectTo = `${await getActionOrigin()}/auth/callback?next=/reset-password`;
 
   const { error } = await supabase.auth.resetPasswordForEmail(
     parsed.data.email,

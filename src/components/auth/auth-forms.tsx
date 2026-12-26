@@ -43,16 +43,20 @@ import {
 function GoogleButton({
   next,
   disabled,
+  onError,
 }: {
   next?: string;
   disabled: boolean;
+  onError?: (message: string | null) => void;
 }) {
   const [isPending, startTransition] = useTransition();
 
   function handleGoogleLogin() {
+    onError?.(null);
     startTransition(async () => {
       const result = await signInWithGoogleAction(next);
       if (result?.error) {
+        onError?.(result.error);
         toast.error(result.error);
       }
     });
@@ -123,7 +127,7 @@ export function LoginForm({
           </div>
         )}
 
-        <GoogleButton next={next} disabled={isPending} />
+        <GoogleButton next={next} disabled={isPending} onError={setServerError} />
 
         <FieldSeparator>or continue with email</FieldSeparator>
 
@@ -239,7 +243,7 @@ export function RegisterForm({ next }: { next?: string }) {
           </div>
         )}
 
-        <GoogleButton next={next} disabled={isPending} />
+        <GoogleButton next={next} disabled={isPending} onError={setServerError} />
 
         <FieldSeparator>or sign up with email</FieldSeparator>
 

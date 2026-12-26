@@ -10,6 +10,8 @@ export const metadata: Metadata = {
 const ERROR_MESSAGES: Record<string, string> = {
   account_blocked: "Your account is currently suspended. Contact support.",
   auth_callback_failed: "Authentication could not be completed. Please try again.",
+  profile_unavailable:
+    "Signed in, but your profile table could not be accessed. Run the Supabase grants SQL (202612260004_schema_grants.sql) in SQL Editor.",
   supabase_unconfigured:
     "Supabase URL and Publishable Key are not configured in .env.local yet.",
 };
