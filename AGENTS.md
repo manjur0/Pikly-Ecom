@@ -1,3 +1,12 @@
+## Pikly rules
+- Follow docs/PRD.md. Ask before changing scope.
+- Use shadcn/ui components. TypeScript strict.
+- Currency is BDT. Calculate all prices on the server.
+- Enable RLS on every table. Never expose SUPABASE_SECRET_KEY.
+- Database changes go in supabase/migrations only.
+- Run npm run lint and npm run build before finishing a task.
+
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
